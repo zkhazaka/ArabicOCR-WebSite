@@ -6,11 +6,11 @@ import { getPagesBalance, useOnePage, getFreeScansRemaining, useOneFreeScan, get
 
 const GEMINI_OCR_PROXY = "https://arabicocr.zczvwz6pw7.workers.dev";
 
-// ── Brevo Event Tracking ────────────────────────────────────────
-function trackBrevoEvent(eventName, extraAttributes = {}) {
+// ── Lifecycle Event Tracking (ZiKMails via Worker) ──────────────
+function trackUserEvent(eventName, extraAttributes = {}) {
     const user = auth.currentUser;
     if (!user?.email) return;
-    fetch(`${GEMINI_OCR_PROXY}/brevo/track`, {
+    fetch(`${GEMINI_OCR_PROXY}/events/track`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-App-Token": "ocr_app_2026_kanzati" },
         body: JSON.stringify({ uid: user.uid, email: user.email, event: eventName, attributes: extraAttributes }),
@@ -72,12 +72,6 @@ const mobileHeader = document.querySelector('header');
 
 const sourceImage = document.getElementById('source-image');
 const tabTables = document.getElementById('tab-tables');
-
-// Chat bubble & panel elements (declared early to avoid hoisting issues)
-const chatBubbleBtn = document.getElementById('chat-bubble-btn');
-const chatPanel = document.getElementById('chat-panel');
-const chatInput = document.getElementById('chat-input');
-const chatSendBtn = document.getElementById('chat-send-btn');
 
 // Table extraction elements
 const btnExtractTables = document.getElementById('btn-extract-tables');
@@ -264,32 +258,25 @@ auth.onAuthStateChanged(async (user) => {
             window.freeScansLeft = freeScansLeft;
             localStorage.setItem('isPro', 'false');
 
-            // ── 3-day trial check ──
-            try {
-                const createdAt = await getUserCreatedAt(user.uid);
-                if (createdAt) {
-                    const daysSinceSignup = (Date.now() - createdAt.getTime()) / 86400000;
-                    if (daysSinceSignup <= 3 && freeScansLeft > 0) {
-                        window.isTrialActive = true;
-                        window.trialDaysLeft = Math.ceil(3 - daysSinceSignup);
-                    }
-                }
-            } catch (e) { console.error('Trial check failed:', e); }
+            // ── One-time 5 free scans check (no reset) ──
+            if (freeScansLeft > 0) {
+                window.isTrialActive = true;
+            }
 
             const badge = document.createElement('span');
             badge.className = 'ml-2 bg-gray-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider';
             userEmailDisplay.appendChild(badge);
 
             if (window.isTrialActive) {
-                // ── Active trial: show trial scans remaining ──
-                badge.textContent = 'TRIAL';
+                // ── Free scans remaining (one-time, no reset) ──
+                badge.textContent = 'FREE';
                 badge.className = 'ml-2 bg-gradient-to-r from-amber-500 to-yellow-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider';
 
                 if (tierLine) {
-                    tierLine.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm text-amber-600 font-medium"><i class="fas fa-gift text-xs"></i> Trial: <span id="free-scans-count">${freeScansLeft}</span>/10 scans · ${window.trialDaysLeft} day${window.trialDaysLeft !== 1 ? 's' : ''} left</span>`;
+                    tierLine.innerHTML = `<span class="inline-flex items-center gap-1.5 text-sm text-amber-600 font-medium"><i class="fas fa-gift text-xs"></i> Free: <span id="free-scans-count">${freeScansLeft}</span>/5 scans left</span>`;
                 }
                 if (statusDisplay) {
-                    statusDisplay.textContent = `Trial · ${freeScansLeft} scans`;
+                    statusDisplay.textContent = `Free · ${freeScansLeft}/5 scans`;
                     statusDisplay.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-700';
                 }
 
@@ -297,7 +284,8 @@ auth.onAuthStateChanged(async (user) => {
                 document.body.classList.add('trial-active');
                 const trialBanner = document.getElementById('trial-banner');
                 if (trialBanner) {
-                    trialBanner.querySelector('.trial-days').textContent = window.trialDaysLeft;
+                    const countSpan = trialBanner.querySelector('.trial-days');
+                    if (countSpan) countSpan.textContent = freeScansLeft;
                     trialBanner.classList.remove('hidden');
                 }
             } else {
@@ -380,10 +368,6 @@ function showStep(stepName) {
         stepProcessing.classList.add('active');
         // Optional: Update progress bar if needed, or leave at step 1
         updateProgress(2);
-    }
-    // Show/hide chat bubble based on result visibility
-    if (typeof updateChatBubbleVisibility === 'function') {
-        updateChatBubbleVisibility();
     }
 }
 
@@ -754,15 +738,15 @@ async function processOCR(base64Image, stepAlreadyShown = false) {
                 setTimeout(() => showProNudge(), 1000);
 
             } else if (tier === 'free' && window.isTrialActive) {
-                // Active trial: deduct from 10 trial scans
+                // Free account: deduct from 5 one-time free scans (no reset)
                 if (window.freeScansLeft <= 0) {
                     window.isTrialActive = false;
                     document.body.classList.add('free-tier');
                     document.body.classList.remove('trial-active');
-                    trackBrevoEvent("free_limit_hit");
+                    trackUserEvent("free_limit_hit");
                     quill.setText('');
                     quill.clipboard.dangerouslyPasteHTML(0,
-                        '<p><strong style="color:#dc2626;">You\'ve used all 10 trial scans.</strong></p>' +
+                        '<p><strong style="color:#dc2626;">You\'ve used all 5 free scans.</strong></p>' +
                         '<p><br></p><p>Upgrade to Pro for unlimited scans and all features:</p>' +
                         '<p><br></p><p><a href="pricing.html" style="color:#2563eb;font-weight:700;">View Plans & Pricing →</a></p>'
                     );
@@ -782,16 +766,17 @@ async function processOCR(base64Image, stepAlreadyShown = false) {
                         const countEl = document.getElementById('free-scans-count');
                         if (countEl) countEl.textContent = remaining;
 
+                        const bannerCountEl = document.querySelector('#trial-banner .trial-days');
+                        if (bannerCountEl) bannerCountEl.textContent = remaining;
+
                         const statusDisplay = document.getElementById('user-status-display');
-                        if (statusDisplay) statusDisplay.textContent = `Trial · ${remaining} scans`;
+                        if (statusDisplay) statusDisplay.textContent = `Free · ${remaining}/5 scans`;
 
                         if (remaining === 0) {
-                            trackBrevoEvent("free_limit_hit");
-                            setTimeout(() => showToast('That was your last trial scan. Upgrade for unlimited!', 'warning', 5000), 500);
-                        } else if (remaining === 5) {
-                            setTimeout(() => showToast('5 trial scans remaining. Upgrade for unlimited scanning.', 'info', 5000), 1000);
+                            trackUserEvent("free_limit_hit");
+                            setTimeout(() => showToast('That was your last free scan. Upgrade for unlimited!', 'warning', 5000), 500);
                         } else if (remaining === 2) {
-                            setTimeout(() => showToast('Only 2 trial scans left! Upgrade now.', 'warning', 6000), 1000);
+                            setTimeout(() => showToast('Only 2 free scans left! Upgrade now.', 'warning', 6000), 1000);
                         }
                     }
 
@@ -816,7 +801,7 @@ async function processOCR(base64Image, stepAlreadyShown = false) {
                     if (statusDisplay) statusDisplay.textContent = `Pages · ${remaining} remaining`;
 
                     if (remaining === 0) {
-                        trackBrevoEvent("low_balance", { balance: 0 });
+                        trackUserEvent("low_balance", { balance: 0 });
                         window.userTier = 'free';
                         window.isProUser = false;
                         window.isPagesUser = false;
@@ -825,7 +810,7 @@ async function processOCR(base64Image, stepAlreadyShown = false) {
                         window.freeScansLeft = await getFreeScansRemaining(auth.currentUser.uid);
                         setTimeout(() => showToast('You\'ve used all your purchased pages. Purchase more or upgrade to Pro for unlimited.', 'warning', 5000), 500);
                     } else if (remaining < 5) {
-                        trackBrevoEvent("low_balance", { balance: remaining });
+                        trackUserEvent("low_balance", { balance: remaining });
                     }
                 }
 
@@ -837,8 +822,8 @@ async function processOCR(base64Image, stepAlreadyShown = false) {
                 textContent.refined = '';
             }
 
-            // Track scan completion for Brevo (activity tracking for inactivity detection)
-            trackBrevoEvent("scan_complete");
+            // Track scan completion for ZiKMails (activity tracking for inactivity detection)
+            trackUserEvent("scan_complete");
 
             // Calculate word count from extracted text
             const totalWords = fullText.trim().split(/\s+/).filter(w => w.length > 0).length;
@@ -932,10 +917,6 @@ if (btnBack) {
         quill.setText('');
         textContent = { original: '', refined: '', summary: '', translation: '' }; // Reset State
         hideResultTabs();
-        // Reset chat state
-        if (typeof chatHistory !== 'undefined') chatHistory.length = 0;
-        const chatMessages = document.getElementById('chat-messages');
-        if (chatMessages) chatMessages.innerHTML = '';
         // Disable split view if active
         if (typeof disableSplitView === 'function' && splitViewActive) disableSplitView();
         showStep('upload');
@@ -949,10 +930,6 @@ if (btnNewScan) {
         quill.setText('');
         textContent = { original: '', refined: '', summary: '', translation: '' }; // Reset State
         hideResultTabs();
-        // Reset chat state
-        if (typeof chatHistory !== 'undefined') chatHistory.length = 0;
-        const chatMessages2 = document.getElementById('chat-messages');
-        if (chatMessages2) chatMessages2.innerHTML = '';
         // Disable split view if active
         if (typeof disableSplitView === 'function' && splitViewActive) disableSplitView();
         showStep('upload');
@@ -1107,31 +1084,24 @@ if (planMonthly && planYearly) {
 
 function selectPlan(plan) {
     selectedPlan = plan;
-    if (plan === 'monthly') {
-        if (planMonthly) {
-            planMonthly.classList.add('border-blue-600', 'bg-blue-50');
-            planMonthly.classList.remove('border-gray-200');
-            planMonthly.querySelector('.hidden').classList.remove('hidden'); // Show radio
+    const setCardSelected = (card, active) => {
+        if (!card) return;
+        card.classList.toggle('border-amber-500', active);
+        card.classList.toggle('bg-amber-50', active);
+        card.classList.toggle('shadow-sm', active);
+        card.classList.toggle('border-gray-200', !active);
+        const dot = card.querySelector('.bg-amber-500, .bg-blue-600');
+        if (dot) {
+            dot.classList.toggle('hidden', !active);
+            const ring = dot.parentElement;
+            if (ring) {
+                ring.classList.toggle('border-amber-500', active);
+                ring.classList.toggle('border-gray-300', !active);
+            }
         }
-        if (planYearly) {
-            planYearly.classList.remove('border-blue-600', 'bg-blue-50');
-            planYearly.classList.add('border-gray-200');
-            planYearly.querySelector('.bg-blue-600').parentElement.classList.replace('border-blue-600', 'border-gray-300');
-            planYearly.querySelector('.bg-blue-600').classList.add('hidden');
-        }
-    } else {
-        if (planYearly) {
-            planYearly.classList.add('border-blue-600', 'bg-blue-50');
-            planYearly.classList.remove('border-gray-200');
-            planYearly.querySelector('.border-gray-300').classList.replace('border-gray-300', 'border-blue-600');
-            planYearly.querySelector('.rounded-full.bg-blue-600').classList.remove('hidden');
-        }
-        if (planMonthly) {
-            planMonthly.classList.remove('border-blue-600', 'bg-blue-50');
-            planMonthly.classList.add('border-gray-200');
-            planMonthly.querySelector('.bg-blue-600').classList.add('hidden');
-        }
-    }
+    };
+    setCardSelected(planMonthly, plan === 'monthly');
+    setCardSelected(planYearly, plan !== 'monthly');
 }
 
 // Paddle Integration
@@ -1703,10 +1673,6 @@ window.loadHistoryItem = function (id) {
 
         switchTab('original');
         showWizardView();
-        // Reset chat for new document
-        if (typeof chatHistory !== 'undefined') chatHistory.length = 0;
-        const chatMessages = document.getElementById('chat-messages');
-        if (chatMessages) chatMessages.innerHTML = '';
         showStep('result');
         if (typeof showSmartSuggestion === 'function') {
             showSmartSuggestion(item.text);
@@ -2250,12 +2216,18 @@ async function processBatchOCR(pdfDoc, pageNumbers) {
                 }
             }
         } else if (tier === 'free' && window.isTrialActive && auth.currentUser) {
-            // Trial user: deduct from 10 trial scans
+            // Free user: deduct from 5 one-time free scans (no reset)
             for (let i = 0; i < totalPages; i++) {
                 if (window.freeScansLeft <= 0) break;
                 const remaining = await useOneFreeScan(auth.currentUser.uid);
                 window.freeScansLeft = remaining;
             }
+            const countEl = document.getElementById('free-scans-count');
+            if (countEl) countEl.textContent = window.freeScansLeft;
+            const bannerCountEl = document.querySelector('#trial-banner .trial-days');
+            if (bannerCountEl) bannerCountEl.textContent = window.freeScansLeft;
+            const statusDisplay = document.getElementById('user-status-display');
+            if (statusDisplay) statusDisplay.textContent = `Free · ${window.freeScansLeft}/5 scans`;
         }
 
         const totalWords = allText.trim().split(/\s+/).filter(w => w.length > 0).length;
@@ -2285,119 +2257,6 @@ async function processBatchOCR(pdfDoc, pageNumbers) {
         console.error("Batch OCR Error:", error);
         showToast(`Batch OCR failed: ${error.message}`, 'error', 5000);
         showStep('upload');
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════
-// DOCUMENT Q&A CHAT
-// ═══════════════════════════════════════════════════════════════════
-
-const chatCloseBtn = document.getElementById('chat-close-btn');
-const chatMessages = document.getElementById('chat-messages');
-
-let chatHistory = [];
-
-if (chatBubbleBtn) {
-    chatBubbleBtn.addEventListener('click', () => {
-        chatPanel.classList.toggle('show');
-        if (chatPanel.classList.contains('show')) {
-            chatInput.focus();
-        }
-    });
-}
-
-if (chatCloseBtn) {
-    chatCloseBtn.addEventListener('click', () => chatPanel.classList.remove('show'));
-}
-
-function appendChatMessage(role, text) {
-    const msg = document.createElement('div');
-    msg.className = `chat-msg ${role}`;
-    msg.innerHTML = text.replace(/\n/g, '<br>');
-    chatMessages.appendChild(msg);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-}
-
-async function sendChatQuestion() {
-    if (isFeatureLocked()) { showPricingModal(); return; }
-    const question = chatInput.value.trim();
-    if (!question) return;
-
-    const docText = textContent.original || quill.getText().trim();
-    if (!docText) {
-        showToast('No document text to query.', 'warning');
-        return;
-    }
-
-    chatInput.value = '';
-    chatSendBtn.disabled = true;
-    appendChatMessage('user', question);
-
-    // Add thinking indicator
-    const thinkingMsg = document.createElement('div');
-    thinkingMsg.className = 'chat-msg assistant';
-    thinkingMsg.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Thinking...';
-    chatMessages.appendChild(thinkingMsg);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-
-    chatHistory.push({ role: 'user', content: question });
-
-    try {
-        const messages = [
-            {
-                role: 'system',
-                content: `You are a document assistant. The user has scanned a document with OCR. Answer questions about the document content below. Be concise and accurate. If the document is in Arabic, respond in Arabic. If in English, respond in English.\n\n--- DOCUMENT TEXT ---\n${docText.slice(0, 8000)}\n--- END ---`
-            },
-            ...chatHistory
-        ];
-
-        const response = await fetch(GEMINI_OCR_PROXY, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages })
-        });
-
-        const result = await response.json();
-        thinkingMsg.remove();
-
-        if (result.choices?.[0]?.message?.content) {
-            const answer = stripThinkingTags(result.choices[0].message.content);
-            chatHistory.push({ role: 'assistant', content: answer });
-            appendChatMessage('assistant', answer);
-        } else {
-            appendChatMessage('assistant', 'Sorry, I couldn\'t process that question. Please try again.');
-        }
-    } catch (err) {
-        thinkingMsg.remove();
-        appendChatMessage('assistant', `Error: ${err.message}`);
-    } finally {
-        chatSendBtn.disabled = false;
-        chatInput.focus();
-    }
-}
-
-if (chatSendBtn) {
-    chatSendBtn.addEventListener('click', sendChatQuestion);
-}
-
-if (chatInput) {
-    chatInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            sendChatQuestion();
-        }
-    });
-}
-
-// Show/hide chat bubble based on whether result is visible
-function updateChatBubbleVisibility() {
-    if (chatBubbleBtn) {
-        if (isResultVisible()) {
-            chatBubbleBtn.style.display = 'flex';
-        } else {
-            chatBubbleBtn.style.display = 'none';
-            if (chatPanel) chatPanel.classList.remove('show');
-        }
     }
 }
 

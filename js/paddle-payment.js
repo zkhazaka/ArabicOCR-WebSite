@@ -18,6 +18,7 @@ const PAGES_MAP = {
 
 const SUBSCRIPTION_PRICES = {
     'pri_01m1kg1q6x5tvajs5xap2ms0xe': 'monthly',
+    'pri_01kg5bx13n3m7ts4e47fz7xm62': 'monthly',
     'pri_01kg5by6qyxm19wb79rhrjmgt8': 'yearly',
 };
 
@@ -30,14 +31,16 @@ if (window.Paddle) {
 
             if (data.name === 'checkout.completed') {
                 const items = data.data?.items || [];
-                const purchasedPriceId = items[0]?.price_id || items[0]?.priceId;
+                const purchasedPriceId = items[0]?.price_id || items[0]?.priceId || items[0]?.price?.id;
 
                 const pagesToCredit = PAGES_MAP[purchasedPriceId];
                 const subscriptionPlan = SUBSCRIPTION_PRICES[purchasedPriceId];
 
-                // Extract transaction details from Paddle event
+                // Extract transaction details from Paddle.js v2 event.
+                // Note: Paddle.js client-side totals.total is already in major currency units (e.g. 11.19), NOT cents.
                 const transactionId = data.data?.transaction_id || data.data?.id || '';
-                const totalAmount = data.data?.totals?.total ? (parseFloat(data.data.totals.total) / 100) : 0;
+                const rawTotal = parseFloat(data.data?.totals?.total);
+                const totalAmount = Number.isFinite(rawTotal) && rawTotal > 0 ? Math.round(rawTotal * 100) / 100 : 0;
                 const currencyCode = data.data?.currency_code || 'USD';
 
                 if (pagesToCredit) {

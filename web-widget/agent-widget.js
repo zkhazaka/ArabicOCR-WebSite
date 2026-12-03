@@ -143,7 +143,7 @@
     ocrEmpty: L === 'ar' ? 'لم يتم العثور على نص في الصورة.' : 'No text was found in the image.',
     ocrFail: L === 'ar' ? 'تعذّر استخراج النص. حاول بصورة أوضح.' : 'Could not extract text. Try a clearer image.',
     ocrPdf: L === 'ar' ? 'ملفات PDF مدعومة في التطبيق والبوابة. هنا يمكنك تجربة الصور (JPG, PNG).' : 'PDFs are supported in the app and web portal. Here you can try images (JPG, PNG).',
-    ocrLimit: L === 'ar' ? 'استخدمت التجربة المجانية اليومية (صفحة واحدة/يوم). سجّل في البوابة للحصول على 10 مسحات شهرياً، أو حمّل التطبيق.' : 'You\'ve used today\'s free try (1 page/day). Sign in to the portal for 10 scans/month, or download the app.',
+    ocrLimit: L === 'ar' ? 'استخدمت التجربة المجانية اليومية (صفحة واحدة/يوم). سجّل في البوابة للحصول على 5 مسحات مجانية فقط (بدون تجديد)، أو حمّل التطبيق.' : 'You\'ve used today\'s free try (1 page/day). Sign in to the portal for 5 free scans (one-time, no reset), or download the app.',
     copy: L === 'ar' ? 'نسخ' : 'Copy',
     copied: L === 'ar' ? 'تم النسخ ✓' : 'Copied ✓',
     whatNext: L === 'ar' ? 'ماذا تريد أن أفعل بالنص؟' : 'What should I do with this text?',
@@ -168,7 +168,7 @@
     welcomes: L === 'ar' ? [
       '🏆 Arabic OCR — التطبيق العربي رقم 1 لدعم الخط اليدوي.\nاستخدم تقنية OCR المتقدمة لمسح الصور وملفات PDF والخط اليدوي بدقة عالية.',
       '✍️ هل لديك ملاحظات مكتوبة بخط اليد؟ Arabic OCR هو التطبيق العربي رقم 1 للخط اليدوي — حوّلها إلى نص قابل للتعديل في ثوانٍ.',
-      '👋 أهلاً بك! حوّل الصور وملفات PDF إلى نص عربي دقيق، مع التلخيص والترجمة والتصدير إلى Word/PDF. لديك 10 مسحات مجانية شهرياً.',
+      '👋 أهلاً بك! حوّل الصور وملفات PDF إلى نص عربي دقيق، مع التلخيص والترجمة والتصدير إلى Word/PDF. لديك 5 مسحات مجانية فقط لتجربة البوابة.',
       '📚 طالب، باحث، أو صحفي؟ استخرج النصوص العربية من الكتب والمخطوطات والمستندات الممسوحة بدقة عالية وبضغطة واحدة.',
       '⚡ من الصورة إلى النص في ثوانٍ! Arabic OCR يتعرّف على النص المطبوع والمكتوب بخط اليد، ثم يلخّصه أو يترجمه لك.',
       '🧠 اكتشف قوة الذكاء الاصطناعي في التعرف على الخط العربي اليدوي واستخراجه بدقة مذهلة — من ملاحظات الطلاب إلى المخطوطات التاريخية، وتحويلها إلى نصوص رقمية فوراً.',
@@ -180,7 +180,7 @@
     ] : [
       '🏆 Arabic OCR — the #1 Arabic app for handwriting support.\nUse advanced Arabic OCR to scan images, PDFs, and handwriting with high precision.',
       '✍️ Got handwritten notes? Arabic OCR is the #1 Arabic app for handwriting — turn them into editable text in seconds.',
-      '👋 Welcome! Turn images and PDFs into accurate Arabic text, with summarizing, translation and Word/PDF export. You get 10 free scans every month.',
+      '👋 Welcome! Turn images and PDFs into accurate Arabic text, with summarizing, translation and Word/PDF export. You get 5 free scans only (no reset) to try the portal.',
       '📚 Student, researcher or journalist? Extract Arabic text from books, manuscripts and scanned documents with high precision.',
       '⚡ Image to text in seconds! Arabic OCR reads printed and handwritten Arabic, then summarizes or translates it for you.',
       '🧠 Discover the power of AI in Arabic handwriting recognition — from student notes to historical manuscripts, converted to digital text instantly.',

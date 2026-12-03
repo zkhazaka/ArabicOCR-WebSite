@@ -119,14 +119,14 @@ export async function useOnePage(uid) {
     }
 }
 
-// ─── Free Trial: 10 scans one-time during 3-day trial ──────────────
+// ─── Free Trial: 5 scans one-time (no reset) ───────────────────────
 
-const FREE_TRIAL_SCANS = 10;
+const FREE_TRIAL_SCANS = 5;
 
 /**
- * Get remaining trial scans. One-time allowance, never resets.
+ * Get remaining free scans. One-time allowance (5 total), never resets.
  * @param {string} uid - Firebase UID
- * @returns {Promise<number>} remaining trial scans (0–10)
+ * @returns {Promise<number>} remaining free scans (0–5)
  */
 export async function getFreeScansRemaining(uid) {
     try {

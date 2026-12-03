@@ -725,139 +725,6 @@
         body.dark-mode #tables-content td { border-color: #475569; color: #e2e8f0; }
         body.dark-mode #tables-content tr:hover { background: #334155; }
 
-        /* ===== DOCUMENT Q&A CHAT BUBBLE ===== */
-        #chat-bubble-btn {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #2563eb, #7c3aed);
-            color: white;
-            border: none;
-            cursor: pointer;
-            box-shadow: 0 4px 16px rgba(37,99,235,0.35);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-            z-index: 60;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        #chat-bubble-btn:hover {
-            transform: scale(1.08);
-            box-shadow: 0 6px 24px rgba(37,99,235,0.5);
-        }
-
-        #chat-panel {
-            position: fixed;
-            bottom: 88px;
-            right: 24px;
-            width: 380px;
-            max-height: 480px;
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 12px 48px rgba(0,0,0,0.15);
-            border: 1px solid #e2e8f0;
-            display: none;
-            flex-direction: column;
-            overflow: hidden;
-            z-index: 60;
-        }
-
-        #chat-panel.show { display: flex; }
-
-        #chat-panel-header {
-            padding: 14px 16px;
-            border-bottom: 1px solid #e2e8f0;
-            background: linear-gradient(135deg, #eff6ff, #f5f3ff);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-        }
-
-        #chat-messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            min-height: 180px;
-            max-height: 300px;
-        }
-
-        .chat-msg {
-            max-width: 85%;
-            padding: 10px 14px;
-            border-radius: 14px;
-            font-size: 13px;
-            line-height: 1.5;
-            word-wrap: break-word;
-        }
-
-        .chat-msg.user {
-            align-self: flex-end;
-            background: #2563eb;
-            color: white;
-            border-bottom-right-radius: 4px;
-        }
-
-        .chat-msg.assistant {
-            align-self: flex-start;
-            background: #f1f5f9;
-            color: #1e293b;
-            border-bottom-left-radius: 4px;
-        }
-
-        #chat-input-area {
-            padding: 12px;
-            border-top: 1px solid #e2e8f0;
-            display: flex;
-            gap: 8px;
-            flex-shrink: 0;
-        }
-
-        #chat-input {
-            flex: 1;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 8px 12px;
-            font-size: 13px;
-            outline: none;
-            transition: border-color 0.15s;
-        }
-
-        #chat-input:focus { border-color: #2563eb; }
-
-        #chat-send-btn {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            background: #2563eb;
-            color: white;
-            border: none;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: background 0.15s;
-        }
-
-        #chat-send-btn:hover { background: #1d4ed8; }
-        #chat-send-btn:disabled { background: #94a3b8; cursor: not-allowed; }
-
-        body.dark-mode #chat-panel { background: #1e293b; border-color: #334155; }
-        body.dark-mode #chat-panel-header { background: linear-gradient(135deg, #1e293b, #1e1b4b); border-color: #334155; }
-        body.dark-mode #chat-messages { background: #1e293b; }
-        body.dark-mode .chat-msg.assistant { background: #334155; color: #e2e8f0; }
-        body.dark-mode #chat-input-area { border-color: #334155; }
-        body.dark-mode #chat-input { background: #334155; border-color: #475569; color: #f1f5f9; }
-
         /* ===== SMART SUGGESTION BANNER ===== */
         #smart-suggestion {
             display: none;
@@ -903,9 +770,6 @@
         body.dark-mode #smart-suggestion { background: linear-gradient(135deg, #1e293b, #1e1b4b); border-color: #334155; color: #94a3b8; }
 
         @media (max-width: 767px) {
-            #chat-panel { right: 8px; left: 8px; width: auto; bottom: 72px; max-height: 60vh; }
-            #chat-bubble-btn { bottom: 72px; right: 12px; width: 48px; height: 48px; }
-
             /* Toolbar: horizontal scroll on mobile */
             #step-result .h-12.border-b {
                 height: auto;
@@ -1422,9 +1286,9 @@
         </div>
     </header>
 
-    <!-- ===== TRIAL BANNER ===== -->
+    <!-- ===== FREE SCANS BANNER ===== -->
     <div id="trial-banner" class="hidden">
-        Pro Trial: <span class="trial-days">3</span> days left — Enjoy all features free!
+        Free Plan: <span class="trial-days">5</span> of 5 free scans left (no reset) —
         <a href="pricing.html" style="margin-left:8px;">Upgrade Now</a>
     </div>
 
@@ -2405,7 +2269,7 @@
             observer.observe(document.body, { childList: true, subtree: true });
         })();
     </script>
-    <script type="module" src="js/portal.js?v=11"></script>
+    <script type="module" src="js/portal.js?v=12"></script>
 
     <!-- ===== UPSELL BANNER LOGIC ===== -->
     <script type="module">
@@ -2453,31 +2317,6 @@
             }
         });
     </script>
-    <!-- ===== DOCUMENT Q&A CHAT ===== -->
-    <button id="chat-bubble-btn" title="Ask about this document">
-        <i class="fas fa-comment-dots"></i>
-    </button>
-
-    <div id="chat-panel">
-        <div id="chat-panel-header">
-            <div class="flex items-center gap-2">
-                <i class="fas fa-robot text-blue-600"></i>
-                <span class="font-bold text-sm text-gray-800">Ask about this document</span>
-            </div>
-            <button id="chat-close-btn" class="text-gray-400 hover:text-gray-600 transition text-lg leading-none">&times;</button>
-        </div>
-        <div id="chat-messages">
-            <div class="chat-msg assistant">Hi! I can answer questions about your scanned document. Try asking:<br><br>
-                <em>"What is the total amount?"</em><br>
-                <em>"List all dates mentioned"</em><br>
-                <em>"Summarize the key points"</em>
-            </div>
-        </div>
-        <div id="chat-input-area">
-            <input id="chat-input" type="text" placeholder="Ask a question..." autocomplete="off">
-            <button id="chat-send-btn"><i class="fas fa-paper-plane text-sm"></i></button>
-        </div>
-    </div>
 
     <!-- ===== PRO NUDGE BOTTOM SHEET ===== -->
     <div id="pro-nudge-sheet">
