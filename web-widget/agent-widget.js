@@ -31,6 +31,7 @@
     web: 'https://arabic-ocr.com/portal.html',
     blog: 'https://arabic-ocr.com/blog.html',
     contact: 'https://arabic-ocr.com/contact.html',
+    login: 'https://arabic-ocr.com/login.html',
     email: 'mailto:support@arabic-ocr.com'
   };
 
@@ -95,9 +96,11 @@
     return '';
   }
 
-  // ── In-chat OCR (same worker + daily limit as the homepage demo) ──
+  // ── In-chat OCR + Logged-in ZiKMails Email Actions ────────────────
   var OCR_PROXY = 'https://arabicocr.zczvwz6pw7.workers.dev';
+  var CHAT_EMAIL_URL = OCR_PROXY + '/web/chat-email';
   var OCR_DAY_KEY = 'ocr_last_used_date';
+  var recentTranscript = [];
   function today() { return new Date().toISOString().split('T')[0]; }
   function usedOcrToday() { try { return localStorage.getItem(OCR_DAY_KEY) === today(); } catch (e) { return false; } }
   function markOcrUsed() { try { localStorage.setItem(OCR_DAY_KEY, today()); } catch (e) { /* ignore */ } }
@@ -146,6 +149,19 @@
     ocrLimit: L === 'ar' ? 'استخدمت التجربة المجانية اليومية (صفحة واحدة/يوم). سجّل في البوابة للحصول على 5 مسحات مجانية فقط (بدون تجديد)، أو حمّل التطبيق.' : 'You\'ve used today\'s free try (1 page/day). Sign in to the portal for 5 free scans (one-time, no reset), or download the app.',
     copy: L === 'ar' ? 'نسخ' : 'Copy',
     copied: L === 'ar' ? 'تم النسخ ✓' : 'Copied ✓',
+    emailMe: L === 'ar' ? '✉️ لبريدي' : '✉️ Email me',
+    emailTextBtn: L === 'ar' ? '✉️ أرسل النص لبريدي' : '✉️ Email this text',
+    emailReplyBtn: L === 'ar' ? '✉️ أرسل الرد لبريدي' : '✉️ Email this reply',
+    emailPromoBtn: L === 'ar' ? '🎁 أرسل كود الخصم لبريدي' : '🎁 Email me the 10% code',
+    emailSupportTitle: L === 'ar' ? 'إرسال المحادثة للدعم' : 'Send to support',
+    emailSending: L === 'ar' ? 'جاري الإرسال...' : 'Sending...',
+    emailSent: L === 'ar' ? '✅ تم الإرسال إلى بريدك الإلكتروني: ' : '✅ Sent to your email: ',
+    promoSent: L === 'ar' ? '🎁 تم إرسال كود الخصم (GS7ROCLMYB) إلى بريدك الإلكتروني: ' : '🎁 Your 10% off code (GS7ROCLMYB) has been sent to: ',
+    supportSent: L === 'ar' ? '🛟 تم إرسال طلب الدعم مع ملخص المحادثة إلى فريقنا، ووصلتك رسالة تأكيد على: ' : '🛟 Your support request has been sent to our team, with a confirmation emailed to: ',
+    supportNeedMsg: L === 'ar' ? 'اكتب مشكلتك أو سؤالك أولاً في المحادثة، ثم اضغط زر الدعم لإرساله مباشرة لفريقنا.' : 'Type your question or issue in the chat first, then click the support button to send it straight to our team.',
+    emailFail: L === 'ar' ? 'تعذّر إرسال البريد الإلكتروني حالياً. حاول مرة أخرى.' : 'Could not send the email right now. Please try again.',
+    signInToEmail: L === 'ar' ? '🔒 لإرسال النتائج أو كود الخصم إلى بريدك الإلكتروني، سجّل الدخول أولاً (تحصل على 5 مسحات مجانية).' : '🔒 Sign in first to email results or your 10% code to your inbox (includes 5 free scans).',
+    signInBtn: L === 'ar' ? 'تسجيل الدخول / حساب مجاني' : 'Sign in / Free account',
     whatNext: L === 'ar' ? 'ماذا تريد أن أفعل بالنص؟' : 'What should I do with this text?',
     hello: L === 'ar'
       ? 'مرحباً! يمكنني شرح النص العربي المستخرج، تلخيص المستندات، ترجمتها، ومساعدتك في الخطوات التالية. كيف أساعدك؟'
@@ -285,6 +301,8 @@
     '.result .rh{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:12px;font-weight:700;color:#92400e}',
     '.result .rt{padding:12px;font-size:14px;line-height:1.7;color:#0f172a;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow-y:auto}',
     '.copy{border:0;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#fbbf24;color:#1c1917;transition:background .15s}.copy:hover{background:#f59e0b}.copy.ok{background:#22c55e;color:#fff}',
+    '.rh-btns{display:flex;align-items:center;gap:6px}',
+    '.head-btn{background:rgba(255,255,255,.28);border:0;color:#1c1917;font-size:15px;line-height:1;cursor:pointer;padding:6px 8px;border-radius:8px;transition:background .15s}.head-btn:hover{background:rgba(255,255,255,.5)}',
     '.panel.dragging::after{content:"";position:absolute;inset:8px;border:3px dashed #f59e0b;border-radius:14px;background:rgba(254,243,199,.6);pointer-events:none}',
     '@media (max-width:480px){.panel{right:8px;left:8px;width:auto;bottom:88px;height:calc(100vh - 110px);max-height:none}.fab{right:16px;bottom:16px}}',
     '@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}'
@@ -298,6 +316,7 @@
     '<section class="panel" id="panel" dir="rtl" role="dialog" aria-label="' + T.title + '">' +
       '<div class="head"><div class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>' +
       '<div class="info"><b>' + T.title + '</b><span>' + T.status + '</span></div>' +
+      '<button class="head-btn" id="supportBtn" type="button" aria-label="' + T.emailSupportTitle + '" title="' + T.emailSupportTitle + '">🛟</button>' +
       '<button class="close" id="close" aria-label="' + T.close + '">&times;</button></div>' +
       '<div class="msgs" id="msgs" aria-live="polite"></div>' +
       '<div class="row"><button class="attach" id="attach" type="button" aria-label="' + T.attach + '" title="' + T.attach + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>' +
@@ -328,6 +347,8 @@
     el.setAttribute('dir', 'rtl');
     el.textContent = text; // textContent: model output is never interpreted as HTML
     msgs.appendChild(el);
+    recentTranscript.push((role === 'user' ? 'User: ' : 'Bot: ') + String(text || '').slice(0, 400));
+    if (recentTranscript.length > 8) recentTranscript.shift();
     scroll();
     return el;
   }
@@ -336,16 +357,69 @@
     var wrap = document.createElement('div');
     wrap.className = 'actions';
     list.forEach(function (a, i) {
-      var link = document.createElement('a');
-      link.className = 'act' + (i === 0 ? ' primary' : '');
-      link.href = a.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = a.label;
-      wrap.appendChild(link);
+      if (typeof a.onClick === 'function') {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'act' + (a.primary || i === 0 ? ' primary' : '');
+        btn.textContent = a.label;
+        btn.addEventListener('click', function () { a.onClick(btn); });
+        wrap.appendChild(btn);
+      } else {
+        var link = document.createElement('a');
+        link.className = 'act' + (a.primary || i === 0 ? ' primary' : '');
+        link.href = a.href;
+        link.target = a.sameTab ? '_self' : '_blank';
+        if (!a.sameTab) link.rel = 'noopener noreferrer';
+        link.textContent = a.label;
+        wrap.appendChild(link);
+      }
     });
     msgs.appendChild(wrap);
     scroll();
+  }
+
+  // ── Logged-in-only ZiKMails Email Trigger ─────────────────────────
+  async function triggerChatEmail(action, payload, btnEl) {
+    var origLabel = btnEl ? btnEl.textContent : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = T.emailSending; }
+
+    var userAuth = null;
+    try {
+      if (typeof window.__ocrGetAuth === 'function') {
+        userAuth = await window.__ocrGetAuth();
+      }
+    } catch (e) { /* ignore */ }
+
+    if (!userAuth || !userAuth.token) {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = origLabel; }
+      addMsg(T.signInToEmail, 'bot');
+      var redirect = encodeURIComponent((location.pathname || '/portal.html').replace(/^\//, '') + (location.search || ''));
+      addActions([{ label: T.signInBtn, href: LINKS.login + '?redirect=' + redirect, sameTab: true, primary: true }]);
+      return;
+    }
+
+    try {
+      var res = await fetch(CHAT_EMAIL_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + userAuth.token
+        },
+        body: JSON.stringify(Object.assign({ action: action, page: location.pathname || '/' }, payload || {}))
+      });
+      var data = await res.json().catch(function () { return null; });
+      if (!res.ok || !data || !data.ok) {
+        throw new Error((data && data.error) || 'Failed');
+      }
+      var targetEmail = data.email || userAuth.email || '';
+      if (action === 'promo_code') addMsg(T.promoSent + targetEmail, 'bot');
+      else if (action === 'support') addMsg(T.supportSent + targetEmail, 'bot');
+      else addMsg(T.emailSent + targetEmail, 'bot');
+      if (btnEl) { btnEl.textContent = '✓'; btnEl.classList.add('ok'); }
+    } catch (e) {
+      addMsg(T.emailFail, 'bot');
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = origLabel; }
+    }
   }
   function addChips(list) {
     var wrap = document.createElement('div');
@@ -420,7 +494,9 @@
     box.className = 'result';
     var head = document.createElement('div'); head.className = 'rh';
     var lbl = document.createElement('span'); lbl.textContent = T.ocrResult;
+    var btnWrap = document.createElement('div'); btnWrap.className = 'rh-btns';
     var btn = document.createElement('button'); btn.className = 'copy'; btn.type = 'button'; btn.textContent = T.copy;
+    var mailBtn = document.createElement('button'); mailBtn.className = 'copy'; mailBtn.type = 'button'; mailBtn.textContent = T.emailMe;
     var body = document.createElement('div'); body.className = 'rt';
     body.setAttribute('dir', 'rtl');
     body.textContent = text;
@@ -433,7 +509,11 @@
         navigator.clipboard.writeText(body.textContent).then(ok, function () { fallbackCopy(body.textContent); ok(); });
       } else { fallbackCopy(body.textContent); ok(); }
     });
-    head.appendChild(lbl); head.appendChild(btn);
+    mailBtn.addEventListener('click', function () {
+      triggerChatEmail('ocr_export', { docTitle: 'Arabic OCR — Extracted Text', content: body.textContent }, mailBtn);
+    });
+    btnWrap.appendChild(mailBtn); btnWrap.appendChild(btn);
+    head.appendChild(lbl); head.appendChild(btnWrap);
     box.appendChild(head); box.appendChild(body);
     msgs.appendChild(box);
     scroll();
@@ -539,7 +619,10 @@
     pricing: function () {
       proactive('pricing', function () {
         addMsg(T.pricingHi, 'bot');
-        addActions([{ label: T.claim, href: LINKS.pricing }]);
+        addActions([
+          { label: T.claim, href: LINKS.pricing, primary: true },
+          { label: T.emailPromoBtn, onClick: function (btn) { triggerChatEmail('promo_code', {}, btn); } }
+        ]);
       });
     },
     welcome: function () {
@@ -576,6 +659,16 @@
       msgs.innerHTML = '';
       addMsg(T.scanDone, 'bot');
       addChips(T.chips);
+      addActions([
+        {
+          label: T.emailTextBtn,
+          onClick: function (btn) {
+            var docText = getContext();
+            if (!docText) { addMsg(T.ocrEmpty, 'bot'); return; }
+            triggerChatEmail('ocr_export', { docTitle: 'Arabic OCR — Scanned Document', content: docText }, btn);
+          }
+        }
+      ]);
       setTimeout(function () { addMsg(T.scanTip, 'bot'); }, 800);
       if (window.innerWidth >= 768) {
         open(true);
@@ -649,8 +742,19 @@
       addMsg((data && data.error) || T.generic, 'bot');
     } else {
       addMsg(data.reply, 'bot');
+      var replyActions = [];
       var href = data.suggestedAction && safeHref(data.suggestedAction);
-      if (href) addActions([{ label: labelFor(data.actionType), href: href }]);
+      if (href) replyActions.push({ label: labelFor(data.actionType), href: href, primary: true });
+      if (data.actionType === 'pricing' || data.actionType === 'limit') {
+        replyActions.push({ label: T.emailPromoBtn, onClick: function (btn) { triggerChatEmail('promo_code', {}, btn); } });
+      } else if (String(data.reply).length >= 140) {
+        var replyCopy = String(data.reply);
+        replyActions.push({
+          label: T.emailReplyBtn,
+          onClick: function (btn) { triggerChatEmail('ocr_export', { docTitle: 'Arabic OCR — AI Assistant Result', content: replyCopy }, btn); }
+        });
+      }
+      if (replyActions.length) addActions(replyActions);
     }
     done();
   }
@@ -663,6 +767,18 @@
   // ── Events ────────────────────────────────────────────────────────
   fab.addEventListener('click', function () { isOpen ? close() : open(); });
   $('close').addEventListener('click', close);
+  var supportBtn = $('supportBtn');
+  if (supportBtn) {
+    supportBtn.addEventListener('click', function () {
+      var userLines = recentTranscript.filter(function (l) { return l.indexOf('User: ') === 0; });
+      if (!userLines.length) {
+        addMsg(T.supportNeedMsg, 'bot');
+        input.focus();
+        return;
+      }
+      triggerChatEmail('support', { summary: recentTranscript.join('\n') }, supportBtn);
+    });
+  }
   sendBtn.addEventListener('click', function () { send(); });
   attachBtn.addEventListener('click', function () { fileEl.click(); });
   fileEl.addEventListener('change', function () { if (fileEl.files && fileEl.files[0]) runOcr(fileEl.files[0]); });

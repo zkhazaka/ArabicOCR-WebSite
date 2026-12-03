@@ -28,6 +28,23 @@ export const auth = initializeAuth(app, {
     popupRedirectResolver: browserPopupRedirectResolver
 });
 
+// Auth bridge for standalone widgets (e.g. web-widget/agent-widget.js)
+if (typeof window !== 'undefined') {
+    window.__ocrGetAuth = async function () {
+        try {
+            if (typeof auth.authStateReady === 'function') {
+                await auth.authStateReady();
+            }
+            const user = auth.currentUser;
+            if (!user) return null;
+            const token = await user.getIdToken();
+            return { uid: user.uid, email: user.email || '', token };
+        } catch {
+            return null;
+        }
+    };
+}
+
 export { logEvent };
 
 // --- Analytics helpers ---

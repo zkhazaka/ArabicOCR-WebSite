@@ -252,6 +252,11 @@ export default {
       }
     }
 
+    // ── Logged-in Chatbot Email Actions (ZiKMails transactional + automations) ──
+    if (url.pathname === "/web/chat-email" && req.method === "POST") {
+      return handleWebChatEmail(req, env, headers, ctx);
+    }
+
     // ── Admin: Create Paddle discount code ──────────────────────
     if (url.pathname === "/admin/create-discount" && req.method === "POST") {
       return handleCreateDiscount(req, env, headers);
@@ -426,6 +431,36 @@ async function zikmailsSendEvent(env, email, eventName, properties = {}, options
   } catch (e) {
     console.error(`[zikmails-event] Failed ${eventName} for ${email}:`, e.message);
     return null;
+  }
+}
+
+async function zikmailsSendTransactional(env, payload) {
+  if (!env.ZIKMAILS_API_KEY || !payload?.to) return { ok: false, error: "ZIKMAILS_API_KEY or recipient missing" };
+  try {
+    const res = await fetch(`${ZIKMAILS_API_URL}/v1/transactional/send`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.ZIKMAILS_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: payload.to.trim().toLowerCase(),
+        templateSlug: payload.templateSlug,
+        subject: payload.subject,
+        variables: payload.variables || {},
+        replyTo: payload.replyTo,
+        idempotencyKey: clampIdempotencyKey(payload.idempotencyKey),
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.error(`[zikmails-tx] Failed (${res.status}):`, JSON.stringify(data));
+      return { ok: false, status: res.status, data };
+    }
+    return { ok: true, ...data };
+  } catch (e) {
+    console.error(`[zikmails-tx] Error for ${payload.to}:`, e.message);
+    return { ok: false, error: e.message };
   }
 }
 
@@ -1054,7 +1089,7 @@ async function getGooglePublicKey(kid) {
   return keyMap[kid];
 }
 
-async function verifyFirebaseToken(idToken, projectId) {
+async function verifyFirebaseTokenPayload(idToken, projectId) {
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new Error("Invalid token format");
 
@@ -1074,7 +1109,158 @@ async function verifyFirebaseToken(idToken, projectId) {
   const valid   = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sigBuf, dataBuf);
   if (!valid) throw new Error("Invalid signature");
 
-  return payload.user_id || payload.sub;
+  return {
+    uid: payload.user_id || payload.sub,
+    email: (payload.email || "").trim().toLowerCase() || null,
+    name: (payload.name || "").trim(),
+  };
+}
+
+async function verifyFirebaseToken(idToken, projectId) {
+  const user = await verifyFirebaseTokenPayload(idToken, projectId);
+  return user.uid;
+}
+
+async function handleWebChatEmail(req, env, headers, ctx) {
+  if (!env.ZIKMAILS_API_KEY) {
+    return new Response(JSON.stringify({ error: "ZIKMAILS_API_KEY not configured" }), { status: 500, headers });
+  }
+
+  const authHeader = req.headers.get("Authorization") || "";
+  if (!authHeader.startsWith("Bearer ")) {
+    return new Response(JSON.stringify({ error: "Sign in required" }), { status: 401, headers });
+  }
+
+  let fbUser;
+  try {
+    fbUser = await verifyFirebaseTokenPayload(authHeader.slice(7), FIREBASE_PROJECT);
+  } catch (e) {
+    return new Response(JSON.stringify({ error: `Invalid auth token: ${e.message}` }), { status: 401, headers });
+  }
+
+  let body;
+  try { body = await req.json(); } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400, headers });
+  }
+
+  const action = String(body.action || "").trim();
+  if (!["ocr_export", "promo_code", "support"].includes(action)) {
+    return new Response(JSON.stringify({ error: "Unsupported action" }), { status: 400, headers });
+  }
+
+  try {
+    // Look up verified user profile from Firestore (falls back to verified Firebase JWT email)
+    let email = fbUser.email;
+    let firstName = fbUser.name ? fbUser.name.split(/\s+/)[0] : "";
+    let plan = "free";
+    try {
+      const accessToken = await getFirestoreAccessToken(env);
+      const userDoc = await firestoreGetUser(fbUser.uid, accessToken);
+      if (userDoc?.fields) {
+        email = (userDoc.fields.email?.stringValue || email || "").trim().toLowerCase();
+        const fsFirst = (userDoc.fields.firstName?.stringValue || "").trim();
+        const fsDisplay = (userDoc.fields.displayName?.stringValue || userDoc.fields.name?.stringValue || "").trim();
+        firstName = fsFirst || (fsDisplay ? fsDisplay.split(/\s+/)[0] : firstName);
+        plan = userDoc.fields.plan?.stringValue || "free";
+      }
+    } catch (e) {
+      console.warn(`[chat-email] Firestore lookup warning for ${fbUser.uid}:`, e.message);
+    }
+
+    if (!email || !email.includes("@")) {
+      return new Response(JSON.stringify({ error: "No verified email found on your account" }), { status: 400, headers });
+    }
+
+    const minuteBucket = Math.floor(Date.now() / 60000);
+
+    if (action === "ocr_export") {
+      const content = String(body.content || "").trim().slice(0, 30000);
+      if (!content) {
+        return new Response(JSON.stringify({ error: "No text content to email" }), { status: 400, headers });
+      }
+      const docTitle = String(body.docTitle || "Your Arabic OCR Extracted Text").trim().slice(0, 140);
+
+      const txRes = await zikmailsSendTransactional(env, {
+        to: email,
+        templateSlug: "chat-ocr-export",
+        variables: { firstName: firstName || "there", docTitle, content },
+        idempotencyKey: `chat_ocr_tx:${fbUser.uid}:${minuteBucket}:${content.length}`,
+      });
+
+      if (!txRes.ok) {
+        return new Response(JSON.stringify({ error: "Failed to send email", detail: txRes }), { status: 502, headers });
+      }
+
+      // Enroll in 24h follow-up automation (ZiKMails exits/skips Pro users automatically)
+      const enroll = zikmailsSendEvent(
+        env,
+        email,
+        "chat_ocr_emailed",
+        { docTitle, plan, chars: content.length },
+        {
+          idempotencyKey: `chat_ocr_emailed:${fbUser.uid}:${todayISO()}`,
+          contact: { firstName: firstName || undefined, attributes: { PLAN_TYPE: plan } },
+        }
+      );
+      if (ctx?.waitUntil) ctx.waitUntil(enroll); else await enroll;
+
+      return new Response(JSON.stringify({ ok: true, action, email }), { status: 200, headers });
+    }
+
+    if (action === "promo_code") {
+      const evRes = await zikmailsSendEvent(
+        env,
+        email,
+        "chat_promo_requested",
+        { promo_code: "GS7ROCLMYB", plan },
+        {
+          idempotencyKey: `chat_promo:${fbUser.uid}`,
+          contact: { firstName: firstName || undefined, attributes: { PLAN_TYPE: plan } },
+        }
+      );
+      if (!evRes?.ok) {
+        return new Response(JSON.stringify({ error: "Failed to trigger promo email", detail: evRes }), { status: 502, headers });
+      }
+      return new Response(JSON.stringify({ ok: true, action, email, enrolled: evRes.enrolledAutomations ?? 0 }), { status: 200, headers });
+    }
+
+    if (action === "support") {
+      const summary = String(body.summary || "").trim().slice(0, 4000);
+      if (!summary) {
+        return new Response(JSON.stringify({ error: "Please include a short message for support" }), { status: 400, headers });
+      }
+      const page = String(body.page || "unknown").slice(0, 120);
+
+      const discordMsg = [
+        `🛟 New Support Request (Chatbot)`,
+        `User: ${fbUser.uid}`,
+        `Email: ${email}`,
+        `Plan: ${plan}`,
+        `Page: ${page}`,
+        `Time: ${new Date().toISOString()}`,
+        `---`,
+        summary.slice(0, 1400),
+      ].join("\n");
+
+      const [txRes] = await Promise.all([
+        zikmailsSendTransactional(env, {
+          to: email,
+          templateSlug: "chat-support-received",
+          variables: { firstName: firstName || "there", summary },
+          replyTo: "support@arabic-ocr.com",
+          idempotencyKey: `chat_support:${fbUser.uid}:${minuteBucket}`,
+        }),
+        postToDiscordWebhook(env, discordMsg),
+      ]);
+
+      if (!txRes.ok) {
+        return new Response(JSON.stringify({ error: "Support alert sent, but confirmation email failed", detail: txRes }), { status: 502, headers });
+      }
+      return new Response(JSON.stringify({ ok: true, action, email }), { status: 200, headers });
+    }
+  } catch (e) {
+    return new Response(JSON.stringify({ error: `chat-email failed: ${e.message}` }), { status: 500, headers });
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════
